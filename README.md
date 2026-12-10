@@ -210,27 +210,34 @@ Toàn bộ thời gian dưới đây là số liệu đo đạc thực tế tron
 
 | Giai đoạn | Tác vụ | Tài nguyên chạy | Khối lượng xử lý | Thời gian thực tế | Tốc độ / Ghi chú |
 | --- | --- | --- | --- | --- | --- |
+| **Giai đoạn 0** | Quét header TAR & lập danh sách Parquet | 1 Colab High-RAM | `1,570` file trong `262.96 GB` TAR | `~2 - 3 phút` | Chạy 1 lần -> `all_parquet_members.json` |
 | **Giai đoạn 0** | Tải & lập chỉ mục Feedback Dump | 1 Colab High-RAM | `7.34M` dòng feedback | `~1.5 - 2 phút` | Chạy 1 lần, tái sử dụng cho mọi đợt |
-| **Giai đoạn 0** | Tải & lập chỉ mục `artist.tar.xz` | 1 Colab High-RAM | `1.75 GB` (`3.06M` nghệ sĩ) | `~5 - 6 phút` | Chạy 1 lần, tạo `mb-artist-dump.sqlite3` (`945 MB`) |
+| **Giai đoạn 0** | Tải & lập chỉ mục `artist.tar.xz` | 1 Colab High-RAM | `1.75 GB` (`3.06M` nghệ sĩ) | `~5 - 6 phút` | Chạy 1 lần -> `mb-artist-dump.sqlite3` (`945 MB`) |
 | **Giai đoạn 0** | Tải & xác thực SHA256 `release.tar.xz` | 1 Colab High-RAM | `24.32 GB` nén (12 luồng) | `~7 - 8 phút` | `~55 MB/s`, tải 1 lần và giữ trên đĩa cho các đợt sau |
-| **Giai đoạn 1** | Trích xuất Spark Parquet (Đợt 1 + 2 gộp) | 26 Colab CPU | `262.96 GB` (`2,600` ứng viên) | `~32 - 38 phút` | `~90 - 115 MB/s` tổng 26 máy (1 lần đọc cho 2 đợt) |
-| **Giai đoạn 1** | Trích xuất Spark Parquet (Đợt 3 + 4 gộp) | 26 Colab CPU | `262.96 GB` (`6,000` ứng viên) | `~50 - 65 phút` | `~92 MB/s` tổng 26 máy |
+| **Giai đoạn 0** | Quét toàn bộ Spark Parquet dựng **Source Index** | 26 Colab CPU | `262.96 GB` (`3.07B` listens, `106,359` user) | **`~55 - 65 phút`** | Chạy 1 lần duy nhất để lọc toàn bộ ứng viên đạt `> 60` ngày |
+| **Giai đoạn 1** | Trích xuất Spark Parquet (Đợt 1 + 2 gộp) | 26 Colab CPU | `262.96 GB` (`2,600` ứng viên) | `~35 - 40 phút` | `~90 - 115 MB/s` tổng 26 máy (1 lần đọc cho 2 đợt) |
+| **Giai đoạn 1** | Trích xuất Spark Parquet (Đợt 3 + 4 gộp) | 26 Colab CPU | `262.96 GB` (`6,000` ứng viên) | `~55 - 65 phút` | `~92 MB/s` tổng 26 máy |
 | **Giai đoạn 1** | Đẩy shard trích xuất lên nhánh HF (`s00..s25`) | 26 Colab CPU | `~7 - 36 GB` nén `zstd` | `~15 - 90 giây` | Ghi song song 26 nhánh độc lập |
 | **Giai đoạn 2** | Quét 1 lượt `release.tar.xz` (`376.1 GB` JSON) | 1 Colab High-RAM | `~4.8M` releases (`6` tiến trình `orjson`) | **`21.8 - 22.4 phút`** | `~305 - 334 MB/s`, mức RAM ổn định `< 6 GB / 51 GB` |
 | **Giai đoạn 2** | Pre-spool bucket vào SQLite cục bộ | 26 Colab CPU | Dữ liệu lượt nghe từng đợt | `~1 - 4 phút` | Chạy song song lúc máy High-RAM quét `release.tar.xz` (`0` phút chờ thêm) |
 | **Giai đoạn 2** | Tra cứu nghệ sĩ ngoại tuyến | 1 Colab High-RAM | `30k - 80k` nghệ sĩ | **`< 15 giây`** | Tra cứu SQLite nội bộ + tái sử dụng đợt trước |
 | **Giai đoạn 2** | Bổ sung Wikidata song song (`50 QID/req`) | 26 Colab CPU | Nghệ sĩ còn thiếu trường | **`~1.5 - 2.5 phút`** | Phân tải đều 26 IP, kiểm tra `P434 == artist_mbid` |
 | **Giai đoạn 2** | Nén & đẩy 3 file SQLite metadata lên nhánh `meta` | 1 Colab High-RAM | `~1.0 - 2.0 GB` zstd | **`~1.5 - 2 phút`** | 26 worker kéo về chỉ mất `~10 giây` |
-| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 1: `1,300` ứng viên) | 26 Colab CPU | `~50` ứng viên/máy (`953` đạt) | `~14 - 18 phút` | 100% xử lý ngoại tuyến |
-| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 2: `1,300` ứng viên) | 26 Colab CPU | `~50` ứng viên/máy (`812` đạt) | `~15 - 20 phút` | 100% xử lý ngoại tuyến |
-| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 3 hoặc 4: `3,000`/đợt) | 26 Colab CPU | `~115` ứng viên/máy | `~25 - 35 phút`/đợt | Đợt 4 chạy song song khi máy High-RAM đang merge Đợt 3 |
-| **Giai đoạn 4** | Merge tổng + Verify 100% + Nén ZIP + Upload HF | 1 Colab High-RAM | `1,765` user (`57 GB` JSONL -> `8.14 GB` ZIP) | **`~18 phút`** | Riêng upload `8.14 GB` lên HF mất `2.0 phút` (`66.5 MB/s`) |
+| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 1: `1,300` ứng viên) | 26 Colab CPU | `~50` ứng viên/máy (`953` đạt) | `~16 - 20 phút` | 100% xử lý ngoại tuyến |
+| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 2: `1,300` ứng viên) | 26 Colab CPU | `~50` ứng viên/máy (`812` đạt) | `~18 - 22 phút` | 100% xử lý ngoại tuyến |
+| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 3 hoặc 4: `3,000`/đợt) | 26 Colab CPU | `~115` ứng viên/máy | `~28 - 35 phút`/đợt | Đợt 4 chạy song song khi máy High-RAM đang merge Đợt 3 |
+| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`BATCH1`) | 1 Colab High-RAM | `953` user (`4.05 GB` ZIP) | **`19.4 phút`** | Đo chính xác `1,161.3s` |
+| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`DELIVERY_21H`) | 1 Colab High-RAM | `1,765` user (`57 GB` JSONL -> `8.14 GB` ZIP) | **`~42 - 45 phút`** | Riêng upload `8.14 GB` lên HF mất `2.0 phút` (`66.5 MB/s`) |
+| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`BATCH3` / `BATCH4`) | 1 Colab High-RAM | `~2,500` user/gói (`~12 GB` ZIP) | **`~45 - 55 phút`/gói** | Bật `--skip-raw-tar` để tối ưu đĩa và thời gian đóng gói |
 
-### Tổng hợp thời gian thực tế theo quy mô
+### Tổng hợp thời gian thực tế theo quy mô (chạy thẳng bằng pipeline hoàn chỉnh)
 
-- **Mốc bàn giao Đợt 1 + Đợt 2 (`1,765` người dùng đạt chuẩn, `27.37M` lượt nghe sạch, `8.14 GB` ZIP):** hoàn thành trong khoảng `~2.2 - 2.5 giờ` (tính cả tải dump lần đầu).
-- **Mở rộng thêm Đợt 3 + Đợt 4 (`6,000` ứng viên lọc trước `valid_msid` -> tổng `~6,600 - 7,200` người dùng đạt chuẩn):** thêm khoảng `~2.5 - 3.0 giờ` nhờ tái sử dụng `release.tar.xz`, gộp 1 lần quét metadata chung và chạy chồng lấp (pipeline overlap) giữa Merge Đợt 3 với Enrich Đợt 4.
-- **So sánh hiệu quả:** Toàn bộ quy mô `~7,000` người dùng hoàn tất trong `~5 giờ` trên CPU thay vì `3 - 7 ngày` nếu dùng REST API tuần tự.
+- **Giai đoạn chuẩn bị 1 lần duy nhất (`Source Index` + tải & lập chỉ mục toàn bộ official dumps):** `~1.2 - 1.4 giờ`.
+- **Mốc bàn giao Đợt 1 + Đợt 2 (`1,765` người dùng đạt chuẩn, `27.37M` lượt nghe sạch, `8.14 GB` ZIP):**
+  - Tổng thời gian chạy thẳng từ con số 0 (bao gồm cả bước chuẩn bị & quét Source Index lần đầu): **`~3.8 - 4.3 giờ`**.
+  - Nếu tính riêng phần xử lý 2 đợt sau khi đã có sẵn Source Index & dumps: **`~2.5 - 2.9 giờ`**.
+- **Mở rộng thêm Đợt 3 + Đợt 4 (`6,000` ứng viên lọc trước `valid_msid` -> tổng `~6,600 - 7,200` người dùng đạt chuẩn):** thêm **`~3.0 - 3.5 giờ`** (tái sử dụng toàn bộ Source Index, `release.tar.xz`, `31,011` nghệ sĩ đã xác thực và chạy chồng lấp Merge Đợt 3 song song với Enrich Đợt 4).
+- **Tổng thời gian trọn gói quy mô `~7,000` người dùng từ con số 0 (chạy thẳng trên 27 tài khoản Colab CPU):** **`~6.8 - 7.8 giờ`** (thay vì `3 - 7 ngày` nếu gọi REST API tuần tự).
 
 ---
 

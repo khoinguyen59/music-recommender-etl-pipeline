@@ -1,0 +1,6 @@
+{
+  "username": "<your-huggingface-username>",
+  "token": "<your-huggingface-write-token>",
+  "staging_repo": "<your-huggingface-username>/music-etl-staging",
+  "clean_repo": "<your-huggingface-username>/music-recommender-dataset-clean"
+}

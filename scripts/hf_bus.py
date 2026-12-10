@@ -43,8 +43,12 @@ def upload_files(file_pairs: list[tuple[str | Path, str]], revision: str, *, rep
             time.sleep(wait)
 
 
-def download_file(path_in_repo: str, revision: str, dest: str | Path, *, repo_id: str | None = None, retries: int = 6) -> Path:
-    """Download a file directly from Hugging Face Private Dataset CDN via curl."""
+def download_file(path_in_repo: str, revision: str, dest: str | Path, *, repo_id: str | None = None, retries: int = 8) -> Path:
+    """Download a file from Hugging Face Dataset using official hf_hub_download with HTTP/1.1 resumable curl fallback."""
+    os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+    import shutil
+    from huggingface_hub import hf_hub_download
+
     cfg = load_cfg()
     repo = repo_id or cfg["staging_repo"]
     dest_p = Path(dest)
@@ -53,19 +57,35 @@ def download_file(path_in_repo: str, revision: str, dest: str | Path, *, repo_id
     url = f"https://huggingface.co/datasets/{repo}/resolve/{revision}/{path_in_repo}"
     for att in range(retries):
         try:
-            r = subprocess.run(
-                ["curl", "-fsSL", "--retry", "3", "-H", f"Authorization: Bearer {cfg['token']}", "-o", str(tmp_p), url],
-                capture_output=True, text=True, timeout=600,
-            )
-            if r.returncode == 0 and tmp_p.exists() and tmp_p.stat().st_size > 0:
-                tmp_p.replace(dest_p)
-                return dest_p
-            raise IOError(f"curl rc={r.returncode}: {r.stderr[:140]}")
+            if att < 4:
+                ldir = dest_p.parent / f"_hf_dl_{revision}_{dest_p.stem}"
+                cached = hf_hub_download(
+                    repo_id=repo,
+                    repo_type="dataset",
+                    revision=revision,
+                    filename=path_in_repo,
+                    token=cfg["token"],
+                    local_dir=str(ldir),
+                )
+                cp = Path(cached)
+                if cp.exists() and cp.stat().st_size > 0:
+                    cp.replace(dest_p)
+                    shutil.rmtree(ldir, ignore_errors=True)
+                    return dest_p
+                raise IOError("hf_hub_download returned empty file")
+            else:
+                r = subprocess.run(
+                    ["curl", "--http1.1", "-fsSL", "-C", "-", "--retry", "3", "-H", f"Authorization: Bearer {cfg['token']}", "-o", str(tmp_p), url],
+                    capture_output=True, text=True, timeout=600,
+                )
+                if r.returncode == 0 and tmp_p.exists() and tmp_p.stat().st_size > 0:
+                    tmp_p.replace(dest_p)
+                    return dest_p
+                raise IOError(f"curl http1.1 rc={r.returncode}: {r.stderr[:120]}")
         except Exception as exc:
-            tmp_p.unlink(missing_ok=True)
             if att + 1 == retries:
                 raise
             wait = min(20, 2 * (att + 1))
-            print(f"[HF-DL] retry {att+1}/{retries} {revision}/{path_in_repo}: {str(exc)[:120]} (sleep {wait}s)", flush=True)
+            print(f"[HF-DL] retry {att+1}/{retries} {revision}/{path_in_repo}: {type(exc).__name__} (sleep {wait}s)", flush=True)
             time.sleep(wait)
     return dest_p

@@ -96,7 +96,7 @@ def verify_archive(path: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--worker-fids", default="", help="JSON list of {worker_idx, file_id} (Drive mode)")
-    ap.add_argument("--hf-shards", default="", help="Comma-separated tag:count pairs, e.g. 'b1v2:26' or 'b1v2:26,b2:26'")
+    ap.add_argument("--hf-shards", default="", help="Shard spec: count ('b3:26') or explicit index list ('b3:0,1,2,...,25'); separate multiple specs with ';'")
     ap.add_argument("--hf-shards-repo", default="", help="Optional HF repo holding shards (defaults to staging_repo)")
     ap.add_argument("--hf-publish-clean", action="store_true", help="Upload clean team zip + manifest to HF clean repo!")
     ap.add_argument("--skip-raw-tar", action="store_true", help="Skip building & uploading duplicate raw archives tarball (saves 50+ GB SSD & HF Private quota!)")
@@ -120,12 +120,21 @@ def main():
     if args.hf_shards:
         import hf_bus
         tasks = []
-        for spec_s in args.hf_shards.split(","):
-            if not spec_s.strip():
-                continue
-            tag, cnt_s = spec_s.strip().split(":")
-            for i in range(int(cnt_s)):
-                tasks.append((tag, i))
+        for spec_s in args.hf_shards.split(";"):
+            for part in spec_s.split("|"):
+                part = part.strip()
+                if not part or ":" not in part:
+                    continue
+                tag, rest = part.split(":", 1)
+                tag = tag.strip()
+                rest = rest.strip()
+                if "," in rest:
+                    for idx_s in rest.split(","):
+                        if idx_s.strip():
+                            tasks.append((tag, int(idx_s.strip())))
+                else:
+                    for i in range(int(rest)):
+                        tasks.append((tag, i))
 
         srepo = args.hf_shards_repo or None
 
@@ -142,7 +151,7 @@ def main():
             tar_p.unlink(missing_ok=True)
             return f"{tag}/w{widx:02d}", cnt
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
             for lbl, cnt in ex.map(pull_hf_shard, tasks):
                 print(f"[MERGE] Pulled {lbl} from HF: {cnt} archives", flush=True)
     else:

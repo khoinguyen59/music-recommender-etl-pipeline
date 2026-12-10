@@ -191,11 +191,11 @@ python scripts/enrich_verify_worker.py \
 
 ### Giai đoạn 4: Merge tổng, Kiểm chứng 100% & Xuất bản gói sạch (trên 1 notebook Colab High-RAM)
 
-Kéo toàn bộ 26 `shard_wXX.tar`, kiểm chứng độc lập lại từng file `.quality.bin`, gộp 6 bảng JSONL + 3 bảng audit, khử trùng lặp toàn cục `recordings.jsonl` & `artists.jsonl`, tạo `manifest.json` kèm SHA256, nén gói ZIP sạch (`DATA ONLY`) và tải thẳng lên kho công khai trên Hugging Face:
+Kéo các `shard_wXX.tar` (hỗ trợ cả cú pháp theo tổng số như `b3:26` lẫn danh sách chỉ số shard tường minh như `b3:0,1,2,...`), kiểm chứng độc lập lại từng file `.quality.bin`, gộp 6 bảng JSONL + 3 bảng audit, khử trùng lặp toàn cục `recordings.jsonl` & `artists.jsonl`, tạo `manifest.json` kèm SHA256, nén gói ZIP sạch (`DATA ONLY`) và tải thẳng lên kho công khai trên Hugging Face:
 
 ```bash
 python scripts/merge_and_verify.py \
-  --hf-shards b3:26 \
+  --hf-shards b3:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,20,21,22,23,24,25 \
   --hf-shards-repo <username>/music-etl-staging-b3 \
   --hf-publish-clean --skip-raw-tar \
   --out-dir /content/p2_final_BATCH3 \
@@ -204,9 +204,49 @@ python scripts/merge_and_verify.py \
 
 ---
 
-## 5. Bảng đo đạc thời gian thực tế (Benchmark & Production)
+## 5. Kết quả thực tế bộ dữ liệu đã hoàn thiện (`5,013` người dùng · `105.90M` lượt nghe sạch)
 
-Toàn bộ thời gian dưới đây là số liệu đo đạc thực tế trong quá trình triển khai trên 27 tài khoản Google Colab CPU (`1` High-RAM + `26` Worker):
+Bộ dữ liệu công khai (không trùng lặp người dùng giữa 3 gói, đã kiểm chứng `ACCEPTANCE_VERIFICATION_100PCT_PASSED`):
+- **Kho Public Hugging Face:** https://huggingface.co/datasets/Leonaamon123/music-recommender-dataset-clean
+- **Mục lục tổng (`DATASET_INDEX.json`):** https://huggingface.co/datasets/Leonaamon123/music-recommender-dataset-clean/blob/main/DATASET_INDEX.json
+
+### 5.1. Tổng hợp 3 gói ZIP sạch bàn giao (`0` trùng lặp người dùng)
+
+| Gói bàn giao | Tệp ZIP (`DATA ONLY`) | User đạt 100% | User `>10k` listens | User có `hate` | Clean Listens | Verified Feedback | Interactions | Dung lượng ZIP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **DELIVERY_21H** (Đợt 1+2) | `DELIVERY_21H/DATA_DELIVERY_21H_1765_USERS.zip` | 1,765 | 1,161 | 179 | 27,366,328 | 74,123 | 6,142,175 | 8.14 GB |
+| **BATCH3** (Đợt 3) | `BATCH3/DATA_BATCH3_1948_USERS.zip` | 1,948 | 970 | 92 | 46,195,630 | 61,924 | 8,487,938 | 12.72 GB |
+| **BATCH4** (Đợt 4) | `BATCH4/DATA_BATCH4_1300_USERS.zip` | 1,300 | 672 | 63 | 32,335,248 | 40,390 | 5,698,520 | 8.60 GB |
+| **TỔNG CỘNG (`0` trùng lặp)** | **3 gói tách biệt** | **5,013** | **2,803** | **334** | **105,897,206** | **176,437** | **20,328,633** | **29.46 GB** |
+
+### 5.2. Tỷ lệ lọc qua 4 đợt (`7,445` ứng viên kiểm chứng đầy đủ)
+
+- **Đạt chuẩn 100%:** `5,013 / 7,445` (`67.3%`)
+- **Bị loại:** `2,432` ứng viên (một số người dùng đồng thời vi phạm nhiều tiêu chí: `1,911` `verified_loves_below_minimum` · `768` `clean_listens_below_minimum` · `24` `fewer_than_20_complete_listened_recordings`).
+
+### 5.3. Phân bố người dùng theo khoảng lượt nghe sạch (`clean_listens`)
+
+Chỉ số tổng quát trên `5,013` người dùng: Min `1,000` · P25 `4,425` · **Trung vị (Median) `12,447`** · **Trung bình (Mean) `21,124`** · P75 `30,384` · P90 `53,321` · Max `147,127`.
+
+| Khoảng `clean_listens` | Tổng user | Tỷ lệ | `DELIVERY_21H` | `BATCH3` | `BATCH4` | User có `hate` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `1,000 - 2,000` | 513 | 10.2% | 38 | 286 | 189 | 38 |
+| `2,001 - 3,000` | 344 | 6.9% | 45 | 180 | 119 | 21 |
+| `3,001 - 5,000` | 518 | 10.3% | 90 | 271 | 157 | 39 |
+| `5,001 - 10,000` | 835 | 16.7% | 431 | 241 | 163 | 56 |
+| `10,001 - 20,000` | 973 | 19.4% | 716 | 149 | 108 | 75 |
+| `20,001 - 50,000` | 1,256 | 25.1% | 431 | 498 | 327 | 75 |
+| `50,001 - 100,000` | 525 | 10.5% | 14 | 298 | 213 | 29 |
+| `> 100,000` | 49 | 1.0% | 0 | 25 | 24 | 1 |
+| **Tổng cộng** | **5,013** | **100.0%** | **1,765** | **1,948** | **1,300** | **334** |
+
+- Đạt `> 5,000` lượt nghe sạch: **`3,638` user (`72.6%`)** · Đạt `> 10,000` lượt nghe sạch: **`2,803` user (`55.9%`)** · Đạt `> 20,000`: **`1,830` user (`36.5%`)**.
+
+---
+
+## 6. Bảng đo đạc thời gian thực tế (Số liệu đo trực tiếp trên 4 đợt)
+
+Toàn bộ thời gian dưới đây là số liệu đo đạc thực tế trên 27 tài khoản Google Colab CPU (`1` High-RAM + `26` Worker):
 
 | Giai đoạn | Tác vụ | Tài nguyên chạy | Khối lượng xử lý | Thời gian thực tế | Tốc độ / Ghi chú |
 | --- | --- | --- | --- | --- | --- |
@@ -216,32 +256,31 @@ Toàn bộ thời gian dưới đây là số liệu đo đạc thực tế tron
 | **Giai đoạn 0** | Tải & xác thực SHA256 `release.tar.xz` | 1 Colab High-RAM | `24.32 GB` nén (12 luồng) | `~7 - 8 phút` | `~55 MB/s`, tải 1 lần và giữ trên đĩa cho các đợt sau |
 | **Giai đoạn 0** | Quét toàn bộ Spark Parquet dựng **Source Index** | 26 Colab CPU | `262.96 GB` (`3.07B` listens, `106,359` user) | **`~55 - 65 phút`** | Chạy 1 lần duy nhất để lọc toàn bộ ứng viên đạt `> 60` ngày |
 | **Giai đoạn 1** | Trích xuất Spark Parquet (Đợt 1 + 2 gộp) | 26 Colab CPU | `262.96 GB` (`2,600` ứng viên) | `~35 - 40 phút` | `~90 - 115 MB/s` tổng 26 máy (1 lần đọc cho 2 đợt) |
-| **Giai đoạn 1** | Trích xuất Spark Parquet (Đợt 3 + 4 gộp) | 26 Colab CPU | `262.96 GB` (`6,000` ứng viên) | `~55 - 65 phút` | `~92 MB/s` tổng 26 máy |
-| **Giai đoạn 1** | Đẩy shard trích xuất lên nhánh HF (`s00..s25`) | 26 Colab CPU | `~7 - 36 GB` nén `zstd` | `~15 - 90 giây` | Ghi song song 26 nhánh độc lập |
-| **Giai đoạn 2** | Quét 1 lượt `release.tar.xz` (`376.1 GB` JSON) | 1 Colab High-RAM | `~4.8M` releases (`6` tiến trình `orjson`) | **`21.8 - 22.4 phút`** | `~305 - 334 MB/s`, mức RAM ổn định `< 6 GB / 51 GB` |
-| **Giai đoạn 2** | Pre-spool bucket vào SQLite cục bộ | 26 Colab CPU | Dữ liệu lượt nghe từng đợt | `~1 - 4 phút` | Chạy song song lúc máy High-RAM quét `release.tar.xz` (`0` phút chờ thêm) |
-| **Giai đoạn 2** | Tra cứu nghệ sĩ ngoại tuyến | 1 Colab High-RAM | `30k - 80k` nghệ sĩ | **`< 15 giây`** | Tra cứu SQLite nội bộ + tái sử dụng đợt trước |
-| **Giai đoạn 2** | Bổ sung Wikidata song song (`50 QID/req`) | 26 Colab CPU | Nghệ sĩ còn thiếu trường | **`~1.5 - 2.5 phút`** | Phân tải đều 26 IP, kiểm tra `P434 == artist_mbid` |
-| **Giai đoạn 2** | Nén & đẩy 3 file SQLite metadata lên nhánh `meta` | 1 Colab High-RAM | `~1.0 - 2.0 GB` zstd | **`~1.5 - 2 phút`** | 26 worker kéo về chỉ mất `~10 giây` |
-| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 1: `1,300` ứng viên) | 26 Colab CPU | `~50` ứng viên/máy (`953` đạt) | `~16 - 20 phút` | 100% xử lý ngoại tuyến |
-| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 2: `1,300` ứng viên) | 26 Colab CPU | `~50` ứng viên/máy (`812` đạt) | `~18 - 22 phút` | 100% xử lý ngoại tuyến |
-| **Giai đoạn 3** | Enrich + Kiểm chứng + Đóng gói (Đợt 3 hoặc 4: `3,000`/đợt) | 26 Colab CPU | `~115` ứng viên/máy | `~28 - 35 phút`/đợt | Đợt 4 chạy song song khi máy High-RAM đang merge Đợt 3 |
+| **Giai đoạn 1** | Trích xuất Spark Parquet (Đợt 3 + 4 gộp) | 26 Colab CPU | `262.96 GB` (`6,000` ứng viên) | **`~57 phút`** | `~92 MB/s` tổng 26 máy (`26/26` xong `zstd_verified=true`) |
+| **Giai đoạn 1** | Đẩy shard trích xuất lên nhánh HF (`s00..s25`) | 26 Colab CPU | `~7 - 41 GB` nén `zstd` | `~15 - 90 giây` | Ghi song song 26 nhánh độc lập |
+| **Giai đoạn 2** | Quét `release.tar.xz` cho `~3.3M` MBID (Đợt 1/2) | 1 Colab High-RAM | `376.1 GB` JSON (`6` tiến trình `orjson`) | **`21.8 - 22.4 phút`** | `~305 - 334 MB/s`, RAM ổn định `< 6 GB / 51 GB` |
+| **Giai đoạn 2** | Quét `release.tar.xz` gộp Đợt 3+4 (`7.88M` MBID) | 1 Colab High-RAM | `376.1 GB` JSON (`7.81M` khớp, `1.07M` hoàn chỉnh) | **`35.7 phút`** | `2,142s` (gồm `6.7 phút` gộp SQLite, `175.6 MB/s`) |
+| **Giai đoạn 2** | Pre-spool bucket vào SQLite cục bộ | 26 Colab CPU | Dữ liệu lượt nghe Đợt 3 + Đợt 4 | `~5 - 15 phút` | Chạy song song lúc máy High-RAM quét `release.tar.xz` (`0` phút chờ thêm) |
+| **Giai đoạn 2** | Tra cứu nghệ sĩ ngoại tuyến | 1 Colab High-RAM | `111,641` nghệ sĩ (tái sử dụng `30,323` cũ) | **`87 giây`** | Tra cứu SQLite nội bộ `mb-artist-dump.sqlite3` |
+| **Giai đoạn 2** | Bổ sung Wikidata song song (`50 QID/req`) | 26 Colab CPU | `22,561` nghệ sĩ còn thiếu trường | **`49 giây`** | Phân tải đều 26 IP, kiểm tra `P434 == artist_mbid` |
+| **Giai đoạn 2** | Nén & đẩy 3 file SQLite metadata lên nhánh `meta` | 1 Colab High-RAM | `1.44 GB` zstd (`38,385` nghệ sĩ hoàn chỉnh) | **`38.5 giây`** | Upload `59.8 MB/s`; 26 worker kéo về mất `~1 - 2 phút` |
+| **Giai đoạn 3** | Enrich + Verify (Đợt 1 / Đợt 2: `~50` ứng viên/máy) | 26 Colab CPU | `1,300` ứng viên/đợt | `~16 - 22 phút`/đợt | 100% xử lý ngoại tuyến |
+| **Giai đoạn 3** | Enrich + Verify (Đợt 3 / Đợt 4: `~115` ứng viên/máy) | 17 - 25 Colab CPU | `5.60M` raw listens/máy | **`26 - 43 phút`** (High-RAM) · **`50 - 70 phút`** (Standard) | Đợt 4 chạy song song trong lúc máy High-RAM đang merge Đợt 3 |
 | **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`BATCH1`) | 1 Colab High-RAM | `953` user (`4.05 GB` ZIP) | **`19.4 phút`** | Đo chính xác `1,161.3s` |
-| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`DELIVERY_21H`) | 1 Colab High-RAM | `1,765` user (`57 GB` JSONL -> `8.14 GB` ZIP) | **`~42 - 45 phút`** | Riêng upload `8.14 GB` lên HF mất `2.0 phút` (`66.5 MB/s`) |
-| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`BATCH3` / `BATCH4`) | 1 Colab High-RAM | `~2,500` user/gói (`~12 GB` ZIP) | **`~45 - 55 phút`/gói** | Bật `--skip-raw-tar` để tối ưu đĩa và thời gian đóng gói |
+| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`DELIVERY_21H`) | 1 Colab High-RAM | `1,765` user (`27.37M` listens -> `8.14 GB` ZIP) | **`~42 - 45 phút`** | Riêng upload `8.14 GB` lên HF mất `2.0 phút` (`66.5 MB/s`) |
+| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`BATCH3`) | 1 Colab High-RAM | `1,948` user (`46.20M` listens -> `12.72 GB` ZIP) | **`60.7 phút`** | Đo chính xác `3,641.7s` (bật `--skip-raw-tar`) |
+| **Giai đoạn 4** | Merge + Verify 100% + Nén ZIP + Upload (`BATCH4`) | 1 Colab High-RAM | `1,300` user (`32.34M` listens -> `8.60 GB` ZIP) | **`50.5 phút`** | Đo chính xác `3,027.1s` (dùng `hf_hub_download` 4 luồng) |
 
 ### Tổng hợp thời gian thực tế theo quy mô (chạy thẳng bằng pipeline hoàn chỉnh)
 
 - **Giai đoạn chuẩn bị 1 lần duy nhất (`Source Index` + tải & lập chỉ mục toàn bộ official dumps):** `~1.2 - 1.4 giờ`.
-- **Mốc bàn giao Đợt 1 + Đợt 2 (`1,765` người dùng đạt chuẩn, `27.37M` lượt nghe sạch, `8.14 GB` ZIP):**
-  - Tổng thời gian chạy thẳng từ con số 0 (bao gồm cả bước chuẩn bị & quét Source Index lần đầu): **`~3.8 - 4.3 giờ`**.
-  - Nếu tính riêng phần xử lý 2 đợt sau khi đã có sẵn Source Index & dumps: **`~2.5 - 2.9 giờ`**.
-- **Mở rộng thêm Đợt 3 + Đợt 4 (`6,000` ứng viên lọc trước `valid_msid` -> tổng `~6,600 - 7,200` người dùng đạt chuẩn):** thêm **`~3.0 - 3.5 giờ`** (tái sử dụng toàn bộ Source Index, `release.tar.xz`, `31,011` nghệ sĩ đã xác thực và chạy chồng lấp Merge Đợt 3 song song với Enrich Đợt 4).
-- **Tổng thời gian trọn gói quy mô `~7,000` người dùng từ con số 0 (chạy thẳng trên 27 tài khoản Colab CPU):** **`~6.8 - 7.8 giờ`** (thay vì `3 - 7 ngày` nếu gọi REST API tuần tự).
+- **Mốc bàn giao Đợt 1 + Đợt 2 (`1,765` user, `27.37M` listens, `8.14 GB` ZIP):** **`~3.8 - 4.3 giờ`** từ con số 0 (hoặc `~2.5 - 2.9 giờ` nếu đã có sẵn Source Index & dumps).
+- **Mở rộng Đợt 3 + Đợt 4 (`+3,248` user, `+78.53M` listens, `+21.32 GB` ZIP):** thêm **`~3.8 - 4.3 giờ`** (nhờ gộp 1 lần trích xuất, 1 lần quét `release.tar.xz` chung, tái sử dụng `30,323` nghệ sĩ đã xác thực và chạy chồng lấp Enrich Đợt 4 trong lúc Merge Đợt 3).
+- **Tổng thời gian trọn gói quy mô `5,013` user (`105.90M` listens, `29.46 GB` ZIP) chạy thẳng từ con số 0:** **`~7.5 - 8.5 giờ`** trên 27 tài khoản Colab CPU (thay vì `3 - 7 ngày` nếu gọi REST API tuần tự).
 
 ---
 
-## 6. Lưu ý quan trọng cần tránh khi triển khai
+## 7. Lưu ý quan trọng cần tránh khi triển khai
 
 Để pipeline vận hành trơn tru ở quy mô hàng nghìn người dùng trên 27 tài khoản Google Colab CPU, cần đặc biệt lưu ý tránh các điểm sau:
 
@@ -257,3 +296,6 @@ Toàn bộ thời gian dưới đây là số liệu đo đạc thực tế tron
 7. **Tránh giữ nguyên thư mục archive `.quality.bin` đến tận cuối bước nén ZIP ở các đợt lớn (`2,500+` user):** Dung lượng giải nén JSONL có thể đạt `~80 GB`; cần xóa thư mục archive đầu vào ngay sau khi ghi xong và kiểm chứng đủ các bảng JSONL (trước khi nén ZIP) để đảm bảo còn dư dung lượng ổ đĩa Colab (`226 GB`).
 8. **Tránh ghép dữ liệu Wikidata chỉ theo tên nghệ sĩ hoặc QID chưa xác thực:** Luôn kiểm tra nghiêm ngặt giá trị thuộc tính `P434` trên thực thể Wikidata khớp chính xác với `artist_mbid` để không làm nhiễu dữ liệu nhân khẩu học giữa các nghệ sĩ trùng tên.
 9. **Tránh đóng gói kèm log chạy, báo cáo benchmark hoặc tệp cấu hình bí mật vào gói dữ liệu bàn giao và kho mã nguồn:** Giữ tách biệt tuyệt đối giữa kho dữ liệu sạch (`DATA ONLY`), tệp `.hf_cfg.json` cục bộ (đã nằm trong `.gitignore`) và mã nguồn pipeline.
+10. **Tránh để các notebook Google Colab CPU Standard chạy kéo dài quá `6 - 7` giờ liên tục hoặc để rảnh chờ quá lâu giữa hai đợt:** Các phiên Colab Standard thường bị hệ thống tự thu hồi sau khoảng `6 - 7` giờ hoặc khi rảnh chờ các máy chậm hơn. Nên khởi chạy ngay đợt kế tiếp trên những notebook vừa hoàn tất, ưu tiên sao lưu dự phòng tệp SQLite đã pre-spool sang nhóm notebook High-RAM (có thời gian duy trì dài hơn), đồng thời truyền danh sách chỉ số shard tường minh (`--hf-shards b4:0,1,2,...`) cho bước merge để không bị treo chờ các shard bị ngắt giữa chừng.
+11. **Tránh dùng `curl` mặc định qua HTTP/2 với quá nhiều luồng đồng thời (`8+` luồng) khi tải các tệp `.tar` dung lượng lớn (`> 2 GB`) từ Hugging Face CDN:** Các luồng HTTP/2 kéo dài dễ bị CDN ngắt giữa chừng. Nên tải qua hàm chính thức `hf_hub_download` của `huggingface_hub` (có cài thêm `hf_xet` để tận dụng tải phân mảnh tốc độ cao), giới hạn `4` luồng song song với thư mục tạm riêng theo từng luồng; nếu dùng `curl` dự phòng, luôn chỉ định `--http1.1 -C -` và không ghi tiêu đề xác thực ra log.
+12. **Tránh dự trù lượng ứng viên sát đúng mục tiêu số người dùng cuối cùng:** Ngay cả khi đã lọc trước theo `valid_msid_loves >= 3`, tỷ lệ vượt qua toàn bộ cổng kiểm chứng 100% vẫn đạt khoảng `66 - 68%` (do một số bản ghi được `love` còn thiếu trường bắt buộc của nghệ sĩ/bản phát hành trên MusicBrainz/Wikidata hoặc lượt nghe sạch tụt xuống dưới `1,000` sau khi lọc). Cần chuẩn bị danh sách ứng viên đầu vào gấp khoảng `1.5` lần số người dùng mục tiêu.
